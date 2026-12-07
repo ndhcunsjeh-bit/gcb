@@ -598,14 +598,50 @@
       0,
     );
     const rawAvailable = openingRawQty + urgentRawQty;
-    const maxProductionFromRaw =
-      rawAvailable / MATERIALS_PER_PRODUCT;
+    const maxProductionFromRaw = Math.floor(
+      rawAvailable / MATERIALS_PER_PRODUCT,
+    );
     const maxProductionFromCapacity = staffedCapacity * 3;
     const maxProduction = Math.min(
       maxProductionFromRaw,
       maxProductionFromCapacity,
     );
-    const actualProduction = Math.min(productionPlan, maxProduction);
+    const actualProduction = Math.max(
+      0,
+      Math.floor(Math.min(productionPlan, maxProduction)),
+    );
+    const capacityRatio =
+      staffedCapacity > 0 ? actualProduction / staffedCapacity : 0;
+    const allocationRule =
+      capacityRatio <= 1
+        ? {
+            label: "一班次顺序排产",
+            detail:
+              "计划不超过1倍产能：优先高产能生产线，按白班满负荷依次排产。",
+          }
+        : capacityRatio <= 1.5
+          ? {
+              label: "全员白班 + 加班",
+              detail:
+                "计划在1—1.5倍产能：所有生产线先排白班，剩余量由高优先级线按0.5倍产能加班。",
+            }
+          : capacityRatio <= 2
+            ? {
+                label: "两班次顺序排产",
+                detail:
+                  "计划在1.5—2倍产能：优先高产能生产线按白班、中班满负荷依次排产；尚未排到的线待机。",
+              }
+            : capacityRatio <= 2.5
+              ? {
+                  label: "全员两班 + 加班",
+                  detail:
+                    "计划在2—2.5倍产能：所有生产线先排满两班，剩余量由高优先级线按0.5倍产能加班。",
+                }
+              : {
+                  label: "三班次顺序排产",
+                  detail:
+                    "计划在2.5—3倍产能：优先高产能生产线按白班、中班、夜班满负荷依次排产。",
+                };
     const allocatedProductionLines = allocateProductionByLine(
       runnableProductionLines,
       actualProduction,
@@ -620,6 +656,10 @@
         runnable: runnableLineIds.has(line.id),
         production: allocated ? allocated.production : 0,
         emissions: allocated ? allocated.emissions : 0,
+        operating:
+          line.enabled &&
+          runnableLineIds.has(line.id) &&
+          Boolean(allocated && allocated.production > 0),
       };
     });
     const lineEmissionsTotal = lineAllocations.reduce(
@@ -713,8 +753,9 @@
         ),
       );
     }
-    const currentRawProductCapacity =
-      openingRawQty / MATERIALS_PER_PRODUCT;
+    const currentRawProductCapacity = Math.floor(
+      openingRawQty / MATERIALS_PER_PRODUCT,
+    );
     if (
       productionPlan > 0 &&
       productionPlan < currentRawProductCapacity - 0.5
@@ -1260,6 +1301,7 @@
         labor,
         materialsUsed,
         lineAllocations,
+        allocationRule,
         emissions: lineEmissionsTotal,
         weightedCarbonFactor,
         currentRawProductCapacity,

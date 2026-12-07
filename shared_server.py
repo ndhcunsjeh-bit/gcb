@@ -22,6 +22,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 STATE_FILE = DATA_DIR / "shared_workspace.json"
 CONFIG_FILE = BASE_DIR / "shared_config.json"
+LOCAL_CONFIG_FILE = BASE_DIR / "shared_config.local.json"
 MAX_BODY_BYTES = 8 * 1024 * 1024
 
 
@@ -32,10 +33,11 @@ def load_config() -> dict[str, Any]:
         "host": "0.0.0.0",
         "port": 8765,
     }
-    if CONFIG_FILE.exists():
-        with CONFIG_FILE.open("r", encoding="utf-8") as handle:
-            saved = json.load(handle)
-        defaults.update(saved)
+    for config_file in (CONFIG_FILE, LOCAL_CONFIG_FILE):
+        if config_file.exists():
+            with config_file.open("r", encoding="utf-8") as handle:
+                saved = json.load(handle)
+            defaults.update(saved)
     # 凭证仅从环境变量读取，避免明文落入代码库。
     defaults["invite_code"] = os.environ.get(
         "LOW_CARBON_INVITE_CODE", defaults.get("invite_code", "")

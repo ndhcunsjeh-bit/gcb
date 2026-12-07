@@ -565,6 +565,11 @@
           <span data-live-raw-surplus-detail>计划 ${count(result.production.plan)} 个，期初原料约可生产 ${count(openingCanProduce)} 个，请评估是否提高计划或减少下一季采购。</span>
         </div>
 
+        <div class="allocation-rule-note">
+          <strong data-live-allocation-rule>${escapeHtml(result.production.allocationRule.label)}</strong>
+          <span data-live-allocation-rule-detail>${escapeHtml(result.production.allocationRule.detail)}</span>
+        </div>
+
         <div class="table-scroll">
           <table class="line-production-table">
             <thead>
@@ -610,7 +615,7 @@
                       aria-label="本季改造生产线${line.id}"
                       title="${line.canRetrofit ? "单线改造费用 10 万，效果下一季生效" : "距上次改造不足 2 个季度"}">
                   </td>
-                  <td class="calc-cell" data-live-line-status="${line.id}">${line.enabled ? (line.runnable ? "运行" : "技工不足") : "未启用"}</td>
+                  <td class="calc-cell" data-live-line-status="${line.id}">${line.operating ? "运行" : !line.enabled ? "未启用" : !line.runnable ? "技工不足" : "待机"}</td>
                   <td class="calc-cell" data-live-line-production="${line.id}">${count(line.production)}</td>
                   <td class="calc-cell emissions-cell" data-live-line-emissions="${line.id}">${line.emissions.toFixed(3)}</td>
                   <td class="calc-cell next-factor-cell" data-live-line-next-factor="${line.id}">${(line.nextCarbonFactor ?? line.carbonFactor).toFixed(2)}</td>
@@ -803,7 +808,7 @@
                       <td>${count(line.capacity)}</td>
                       <td>${numberInput(`quarters.${qIndex}.productionLines.${lineIndex}.carbonFactor`, line.carbonFactor, { step: 0.01, label: `生产线${line.id}碳排放因子` })}</td>
                       <td class="calc-cell">${line.retrofitApplied ? "已改造" : line.retrofitting ? "待处理" : "否"}</td>
-                      <td class="calc-cell">${line.enabled ? (line.runnable ? "运行" : "技工不足") : "未启用"}</td>
+                      <td class="calc-cell" data-live-line-status="${line.id}">${line.operating ? "运行" : !line.enabled ? "未启用" : !line.runnable ? "技工不足" : "待机"}</td>
                       <td class="calc-cell" data-live-line-production="${line.id}">${count(line.production)}</td>
                       <td class="calc-cell emissions-cell" data-live-line-emissions="${line.id}">${line.emissions.toFixed(3)}</td>
                       <td class="calc-cell next-factor-cell" data-live-line-next-factor="${line.id}">${(line.nextCarbonFactor ?? line.carbonFactor).toFixed(2)}</td>
@@ -1583,6 +1588,14 @@
       "[data-live-production-max]",
       count(result.production.max),
     );
+    setText(
+      "[data-live-allocation-rule]",
+      result.production.allocationRule.label,
+    );
+    setText(
+      "[data-live-allocation-rule-detail]",
+      result.production.allocationRule.detail,
+    );
     setText("[data-live-raw-opening]", count(opening));
     setText("[data-live-raw-opening-products]", count(openingProducts));
     setText("[data-live-raw-normal]", count(result.rawMaterials.normalOrderQty));
@@ -1609,7 +1622,13 @@
     (result.production.lineAllocations || []).forEach((line) => {
       setText(
         `[data-live-line-status="${line.id}"]`,
-        line.enabled ? (line.runnable ? "运行" : "技工不足") : "未启用",
+        line.operating
+          ? "运行"
+          : !line.enabled
+            ? "未启用"
+            : !line.runnable
+              ? "技工不足"
+              : "待机",
       );
       setText(
         `[data-live-line-factor="${line.id}"]`,

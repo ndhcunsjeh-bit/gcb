@@ -940,6 +940,28 @@ button {
   font-size: 8px;
 }
 
+.allocation-rule-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 9px 0;
+  padding: 8px 10px;
+  color: #315f78;
+  background: #e7f4f9;
+  border-left: 3px solid var(--blue);
+  border-radius: 4px;
+}
+
+.allocation-rule-note strong {
+  flex: 0 0 auto;
+  font-size: 9px;
+}
+
+.allocation-rule-note span {
+  color: #657982;
+  font-size: 8px;
+}
+
 .production-details .table-scroll {
   margin-top: 10px;
   background: var(--white);
@@ -3578,6 +3600,12 @@ details.sheet-section > summary strong {
   }
 
   .raw-surplus-note {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .allocation-rule-note {
     align-items: flex-start;
     flex-direction: column;
     gap: 2px;
