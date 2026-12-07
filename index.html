@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="低碳运营平台采购、生产、预算与八季经营测算工具"
+    />
+    <title>低碳运营决策预算测算台</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23153c68'/%3E%3Cpath d='M16 42V20h7v16h12v6H16zm23-22h7v28h-7z' fill='%23a4e3f5'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">LC</span>
+        <div>
+          <p class="eyebrow">EOVS · CARBON NEUTRAL EDITION</p>
+          <h1>低碳运营决策预算测算台</h1>
+          <p class="brand-subtitle" id="companyName">低碳运营模拟企业</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="save-pill" id="saveStatus">草稿已保存</span>
+        <button class="outline-button" type="button" data-action="reset">
+          恢复示例
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace-shell">
+      <nav class="view-tabs" id="viewTabs" aria-label="视图切换"></nav>
+      <section class="quarter-bar" aria-label="季度切换">
+        <span class="sheet-corner">QTR</span>
+        <div class="quarter-tabs" id="quarterTabs"></div>
+      </section>
+
+      <nav
+        class="department-tabs"
+        id="departmentTabs"
+        aria-label="部门与季度切换"
+      ></nav>
+
+      <section class="ocr-inline ocr-chat" id="ocrInline">
+        <div class="ocr-chat-top">
+          <div class="ocr-chat-copy">
+            <span class="ocr-chat-label">图片消息</span>
+            <strong>Ctrl+V 连续添加多张，点击发送后自动填入</strong>
+          </div>
+          <div class="ocr-detected-target">
+            <span>发送到</span>
+            <strong id="ocrDetectedTarget">采购部决策 · 整组</strong>
+          </div>
+        </div>
+        <div class="ocr-composer-shell">
+          <div class="ocr-composer" id="ocrPasteZone" tabindex="0">
+            <input
+              id="ocrFileInput"
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+            />
+            <button
+              class="ocr-plus"
+              id="ocrBrowse"
+              type="button"
+              aria-label="选择图片"
+              title="选择图片"
+            >
+              +
+            </button>
+            <div class="ocr-composer-content">
+              <div class="ocr-composer-placeholder" id="ocrEmpty">
+                Ctrl+V 粘贴截图，可连续添加多张…
+              </div>
+              <div class="ocr-attachments" id="ocrAttachments" hidden></div>
+            </div>
+            <button class="ocr-send" id="ocrSend" type="button" disabled>
+              发送
+            </button>
+            <div class="ocr-drop-mask" id="ocrDropMask">
+              <strong>松开以添加图片</strong>
+            </div>
+          </div>
+          <div class="ocr-chat-meta">
+            <label class="ocr-target-select ocr-target-inline" id="ocrTargetSelectWrap">
+              <span>发送到</span>
+              <select id="ocrTargetSelect">
+                <option value="__auto__">自动匹配字段或当前步骤</option>
+              </select>
+            </label>
+            <div class="ocr-progress-wrap">
+              <span id="ocrStatus">等待粘贴图片</span>
+              <div class="ocr-progress" id="ocrProgress">
+                <i></i>
+              </div>
+            </div>
+            <span class="ocr-local-note">本机识别，不上传图片</span>
+          </div>
+        </div>
+        <section class="ocr-results ocr-results-inline" id="ocrResults" hidden>
+          <div class="ocr-result-head">
+            <div>
+              <span>识别结果</span>
+              <strong id="ocrResultSummary">尚未识别</strong>
+            </div>
+            <button
+              class="ocr-apply-all"
+              id="ocrApplyAll"
+              type="button"
+              hidden
+            >
+              重新填入
+            </button>
+          </div>
+          <div class="ocr-mapping" id="ocrMapping"></div>
+          <div class="ocr-candidates" id="ocrCandidates"></div>
+          <details class="ocr-raw-details">
+            <summary>查看 OCR 原始文本</summary>
+            <pre id="ocrRawText"></pre>
+          </details>
+        </section>
+      </section>
+
+      <section class="top-metrics" id="topMetrics" aria-label="核心结果"></section>
+      <section class="content-area" id="content" aria-live="polite"></section>
+    </main>
+
+    <footer class="app-footer">
+      <p>用于竞赛运营决策测算，不向平台提交或确认任何交易。</p>
+      <p>提交前请复核平台实时行情、碳交易参数与教师端税率。</p>
+    </footer>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script src="vendor/tesseract/tesseract.min.js"></script>
+    <script src="ocr.js"></script>
+    <script src="calculator.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
