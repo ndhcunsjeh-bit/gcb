@@ -2,6 +2,22 @@
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $projectRoot
 
+# 本地密钥文件（不提交到版本库），用于存放邀请码与管理员密码
+$localConfigPath = Join-Path $projectRoot "shared_config.local.json"
+if (-not (Test-Path $localConfigPath)) {
+    Write-Host "未找到 shared_config.local.json，首次运行请先创建。" -ForegroundColor Yellow
+    Write-Host "可复制 shared_config.example.json 并改名为 shared_config.local.json，" -ForegroundColor Yellow
+    Write-Host "填写你自己的邀请码与管理员密码。" -ForegroundColor Yellow
+    exit 1
+}
+$localConfig = Get-Content -Raw $localConfigPath | ConvertFrom-Json
+if (-not $localConfig.invite_code -or -not $localConfig.admin_password) {
+    Write-Host "shared_config.local.json 中缺少 invite_code 或 admin_password。" -ForegroundColor Red
+    exit 1
+}
+$env:LOW_CARBON_INVITE_CODE = [string]$localConfig.invite_code
+$env:LOW_CARBON_ADMIN_PASSWORD = [string]$localConfig.admin_password
+
 $port = 8765
 
 function Test-AppPort {
@@ -46,9 +62,7 @@ if (-not $ready) {
 }
 
 try {
-    $config = Get-Content -Raw (Join-Path $projectRoot "shared_config.json") |
-        ConvertFrom-Json
-    Write-Host ("邀请码：" + $config.invite_code) -ForegroundColor Cyan
+    Write-Host ("邀请码：" + $localConfig.invite_code) -ForegroundColor Cyan
 
     $ipAddress = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
         Where-Object {

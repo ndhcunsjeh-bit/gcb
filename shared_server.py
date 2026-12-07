@@ -27,8 +27,8 @@ MAX_BODY_BYTES = 8 * 1024 * 1024
 
 def load_config() -> dict[str, Any]:
     defaults = {
-        "invite_code": "REDACTED",
-        "admin_password": "REDACTED",
+        "invite_code": "",
+        "admin_password": "",
         "host": "0.0.0.0",
         "port": 8765,
     }
@@ -36,11 +36,12 @@ def load_config() -> dict[str, Any]:
         with CONFIG_FILE.open("r", encoding="utf-8") as handle:
             saved = json.load(handle)
         defaults.update(saved)
+    # 凭证仅从环境变量读取，避免明文落入代码库。
     defaults["invite_code"] = os.environ.get(
-        "LOW_CARBON_INVITE_CODE", defaults["invite_code"]
+        "LOW_CARBON_INVITE_CODE", defaults.get("invite_code", "")
     )
     defaults["admin_password"] = os.environ.get(
-        "LOW_CARBON_ADMIN_PASSWORD", defaults["admin_password"]
+        "LOW_CARBON_ADMIN_PASSWORD", defaults.get("admin_password", "")
     )
     return defaults
 
@@ -350,6 +351,14 @@ def local_addresses(port: int) -> list[str]:
 
 def main() -> None:
     config = load_config()
+    if not config.get("invite_code"):
+        print("错误：未设置邀请码。请设置环境变量 LOW_CARBON_INVITE_CODE，"
+              "或在 shared_config.local.json 中配置后由启动脚本注入。")
+        return
+    if not config.get("admin_password"):
+        print("错误：未设置管理员密码。请设置环境变量 LOW_CARBON_ADMIN_PASSWORD，"
+              "或在 shared_config.local.json 中配置后由启动脚本注入。")
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default=config["host"])
     parser.add_argument("--port", type=int, default=int(config["port"]))
