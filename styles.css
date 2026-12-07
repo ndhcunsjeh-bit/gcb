@@ -1018,11 +1018,61 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.line-production-table .next-factor-cell {
+  color: #245f43;
+  background: #e7f4ea;
+  font-variant-numeric: tabular-nums;
+}
+
 .line-production-table tfoot th,
 .line-production-table tfoot td {
   color: var(--navy);
   background: #dcecf2;
   font-weight: 700;
+}
+
+.carbon-line-details {
+  grid-column: 1 / -1;
+  padding: 12px 13px 14px;
+  background: #f3f8f5;
+  border-bottom: 3px solid #4a8a65;
+}
+
+.carbon-line-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 9px;
+}
+
+.carbon-line-head h4 {
+  margin: 0;
+  color: #275440;
+  font-size: 13px;
+}
+
+.carbon-line-head p {
+  margin: 2px 0 0;
+  color: #71827a;
+  font-size: 9px;
+}
+
+.carbon-line-head > span {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  color: #315c45;
+  background: #dfeee4;
+  border: 1px solid #bdd8c8;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.carbon-line-details .table-scroll {
+  background: var(--white);
+  border: 1px solid #d3e0e5;
+  border-radius: 6px;
 }
 
 .section-market .section-head {
@@ -1031,6 +1081,130 @@ button {
 
 .section-logistics .section-head {
   background: linear-gradient(100deg, #546f86, #7494a6);
+}
+
+.section-logistics-plan .section-head {
+  background: linear-gradient(100deg, #426c7e, #5d91a5);
+}
+
+.logistics-plan-body {
+  padding: 13px;
+  background: #f5f9fa;
+}
+
+.logistics-plan-reference {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.5fr) 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 13px;
+  background: linear-gradient(90deg, #dff1f5, #c5e5ec);
+  border: 1px solid #b8d9e2;
+  border-radius: 7px;
+}
+
+.logistics-plan-reference span,
+.logistics-plan-reference small {
+  color: #5e7882;
+  font-size: 9px;
+}
+
+.logistics-plan-reference strong {
+  color: var(--navy);
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.market-allocation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 11px;
+}
+
+.market-allocation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 11px;
+  background: var(--white);
+  border: 1px solid #d3e1e6;
+  border-radius: 7px;
+}
+
+.market-allocation-card > span {
+  color: var(--navy);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.market-allocation-card > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+}
+
+.market-allocation-card .sheet-input {
+  width: 100%;
+  height: 31px;
+  margin: 0;
+  padding: 3px 7px;
+  font-size: 10px;
+}
+
+.market-allocation-card small {
+  color: #7b8b92;
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.logistics-allocation-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 10px;
+  overflow: hidden;
+  background: #d7e3e7;
+  border: 1px solid #d7e3e7;
+  border-radius: 6px;
+}
+
+.logistics-allocation-summary > div {
+  display: flex;
+  min-height: 50px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7px 9px;
+  background: var(--white);
+}
+
+.logistics-allocation-summary span {
+  color: #71838b;
+  font-size: 8px;
+}
+
+.logistics-allocation-summary strong {
+  color: var(--navy);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.logistics-allocation-summary .is-good {
+  background: var(--green-pale);
+}
+
+.logistics-allocation-summary .is-good strong {
+  color: #315c27;
+}
+
+.logistics-allocation-summary .is-warning {
+  background: #fff3d7;
+}
+
+.logistics-allocation-summary .is-warning strong {
+  color: #8a5a12;
 }
 
 .table-scroll {
@@ -2964,6 +3138,231 @@ details.sheet-section > summary strong {
   opacity: 0.65;
 }
 
+.shared-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  color: #d8f8e6;
+  background: rgba(15, 104, 63, 0.28);
+  border: 1px solid rgba(121, 225, 169, 0.36);
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.shared-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: #5ee58f;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(94, 229, 143, 0.13);
+}
+
+.shared-status.is-error {
+  color: #ffd7d2;
+  background: rgba(160, 45, 35, 0.3);
+  border-color: rgba(255, 164, 151, 0.38);
+}
+
+.shared-status.is-error::before {
+  background: #ff7868;
+}
+
+.invite-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 75% 15%, rgba(69, 201, 220, 0.28), transparent 26%),
+    linear-gradient(130deg, rgba(8, 35, 57, 0.95), rgba(15, 61, 86, 0.92));
+  backdrop-filter: blur(8px);
+  transition:
+    opacity 220ms ease,
+    visibility 220ms ease;
+}
+
+.invite-gate.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.invite-panel {
+  width: min(460px, 100%);
+  padding: 28px;
+  color: var(--ink);
+  background: var(--white);
+  border-top: 5px solid var(--cyan);
+  border-radius: 14px;
+  box-shadow: 0 34px 80px rgba(0, 0, 0, 0.34);
+}
+
+.invite-kicker {
+  color: var(--blue);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+
+.invite-panel h2 {
+  margin: 6px 0 5px;
+  color: var(--navy);
+  font-size: 25px;
+}
+
+.invite-panel > p {
+  margin: 0 0 18px;
+  color: #64757d;
+  font-size: 11px;
+}
+
+.invite-field,
+.admin-shell > label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.invite-field > span,
+.admin-shell > label > span {
+  color: #53666f;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.invite-field input,
+.admin-shell input {
+  width: 100%;
+  height: 44px;
+  padding: 8px 12px;
+  color: var(--navy);
+  background: #f8fbfc;
+  border: 1px solid #bfd4de;
+  border-radius: 7px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  outline: none;
+}
+
+.invite-field input:focus,
+.admin-shell input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 4px rgba(22, 125, 183, 0.12);
+}
+
+.invite-enter {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  color: var(--white);
+  background: linear-gradient(100deg, var(--blue), #249fc1);
+  border: 0;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.invite-enter:disabled {
+  cursor: progress;
+  opacity: 0.68;
+}
+
+.invite-panel .invite-message {
+  min-height: 16px;
+  margin: 10px 0 0;
+  color: #7a898f;
+  font-size: 9px;
+}
+
+.admin-dialog {
+  width: min(470px, calc(100% - 24px));
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+}
+
+.admin-dialog::backdrop {
+  background: rgba(6, 28, 43, 0.68);
+  backdrop-filter: blur(4px);
+}
+
+.admin-shell {
+  padding: 20px;
+}
+
+.admin-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.admin-head span {
+  color: var(--red);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.admin-head h2 {
+  margin: 2px 0 0;
+  color: var(--navy);
+  font-size: 22px;
+}
+
+.admin-head button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #6f8087;
+  background: #edf2f4;
+  border: 0;
+  border-radius: 50%;
+  font-size: 19px;
+}
+
+.admin-shell > p {
+  margin: 11px 0 15px;
+  color: #65767d;
+  font-size: 10px;
+}
+
+.admin-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.admin-reset {
+  padding: 8px 13px;
+  color: var(--white);
+  background: var(--red);
+  border: 1px solid var(--red);
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.admin-reset:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+.admin-shell .admin-message {
+  min-height: 15px;
+  margin: 7px 0 0;
+  color: var(--red);
+  font-size: 9px;
+}
+
 .toast {
   position: fixed;
   right: 22px;
@@ -3164,6 +3563,16 @@ details.sheet-section > summary strong {
     gap: 5px;
   }
 
+  .carbon-line-details {
+    padding: 10px;
+  }
+
+  .carbon-line-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
   .raw-resource-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3172,6 +3581,22 @@ details.sheet-section > summary strong {
     align-items: flex-start;
     flex-direction: column;
     gap: 2px;
+  }
+
+  .logistics-plan-reference {
+    grid-template-columns: 1fr auto;
+  }
+
+  .logistics-plan-reference small {
+    grid-column: 1 / -1;
+  }
+
+  .market-allocation-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .logistics-allocation-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .result-stack {

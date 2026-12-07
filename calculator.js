@@ -13,6 +13,7 @@
   const LINE_PURCHASE_COST = 500000;
   const LINE_ORDER_COST = 100000;
   const LINE_MAINTENANCE_COST = 12000;
+  const RETROFIT_CARBON_REDUCTION_RATE = 0.15;
   const TECHNICIANS_PER_LINE = 3;
   const PRODUCT_BOOK_VALUE = 4;
   const MARKET_NAMES = ["东部", "西部", "南部", "北部"];
@@ -124,6 +125,30 @@
     };
   }
 
+  function createBlankState(baseState) {
+    const settings = Object.assign(
+      clone(DEFAULT_SETTINGS),
+      baseState?.settings || {},
+    );
+    return normalizeState({
+      modelVersion: 3,
+      settings,
+      setup: {
+        linePurchase: 0,
+        rawQty: 0,
+        rawPrice: 1.5,
+        rnd: 0,
+        hireTechnicians: 0,
+        hireSalesStaff: 0,
+        otherSetupCost: 0,
+      },
+      quarters: Array.from(
+        { length: QUARTER_COUNT },
+        (_, index) => defaultQuarter(index + 1, false),
+      ),
+    });
+  }
+
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
   }
@@ -194,6 +219,14 @@
                   ),
             enabled: line?.enabled !== false,
             capacityOverride: line?.capacityOverride === true,
+            carbonFactorOverride:
+              line?.carbonFactorOverride === true,
+            retrofitting: line?.retrofitting === true,
+            lastRetrofitQuarter:
+              line?.lastRetrofitQuarter === null ||
+              line?.lastRetrofitQuarter === undefined
+                ? null
+                : nonNegative(line.lastRetrofitQuarter),
           }))
         : [];
       normalized.quarters.push(quarter);
@@ -392,19 +425,40 @@
           : inheritedLine
             ? Math.round(nonNegative(inheritedLine.capacity))
           : fallbackBase + (index >= safeLineCount - remainder ? 1 : 0),
-        carbonFactor: Object.prototype.hasOwnProperty.call(
-          source,
-          "carbonFactor",
-        )
-          ? nonNegative(source.carbonFactor)
-          : nonNegative(
-              inheritedLine?.carbonFactor,
-              quarter.carbonFactor,
-            ),
+        carbonFactor:
+          source.carbonFactorOverride === true ||
+          (!inheritedLine &&
+            Object.prototype.hasOwnProperty.call(
+              source,
+              "carbonFactor",
+            )) ||
+          (Object.prototype.hasOwnProperty.call(
+            source,
+            "carbonFactor",
+          ) &&
+            Math.abs(
+              Number(source.carbonFactor) -
+                Number(quarter.carbonFactor),
+            ) > 0.000001)
+            ? nonNegative(source.carbonFactor)
+            : nonNegative(
+                inheritedLine?.carbonFactor,
+                quarter.carbonFactor,
+              ),
         enabled: Object.keys(source).length
           ? source.enabled !== false
           : inheritedLine?.enabled !== false,
         capacityOverride: source.capacityOverride === true,
+        carbonFactorOverride:
+          source.carbonFactorOverride === true,
+        retrofitting:
+          Object.keys(source).length
+            ? source.retrofitting === true
+            : inheritedLine?.retrofitting === true,
+        lastRetrofitQuarter:
+          source.lastRetrofitQuarter ??
+          inheritedLine?.lastRetrofitQuarter ??
+          null,
       };
     });
   }
@@ -572,6 +626,26 @@
       (sum, line) => sum + line.emissions,
       0,
     );
+    const selectedRetrofitLines = lineAllocations.filter(
+      (line) => line.enabled && line.retrofitting,
+    );
+    const validRetrofitLines = selectedRetrofitLines.filter(
+      (line) =>
+        line.lastRetrofitQuarter === null ||
+        quarterNumber - line.lastRetrofitQuarter >= 2,
+    );
+    const invalidRetrofitLines = selectedRetrofitLines.filter(
+      (line) => !validRetrofitLines.some((valid) => valid.id === line.id),
+    );
+    const retrofitLineIds = new Set(
+      validRetrofitLines.map((line) => line.id),
+    );
+    lineAllocations.forEach((line) => {
+      line.canRetrofit =
+        line.lastRetrofitQuarter === null ||
+        quarterNumber - line.lastRetrofitQuarter >= 2;
+      line.retrofitApplied = retrofitLineIds.has(line.id);
+    });
     const weightedCarbonFactor =
       actualProduction > 0
         ? (lineEmissionsTotal * 1000) / actualProduction
@@ -679,6 +753,16 @@
           "正常采购当季不可使用",
           `本季正常采购 ${formatCount(normalRawQty)} 单位将在下一季进入可用库存。`,
           "本季生产请以期初库存和急采数量测算。",
+        ),
+      );
+    }
+    if (invalidRetrofitLines.length > 0) {
+      warnings.push(
+        createWarning(
+          "warning",
+          "部分生产线暂不能再次改造",
+          `生产线 ${invalidRetrofitLines.map((line) => line.id).join("、")} 距离上次改造不足 2 个季度，本次不会计改造费用，也不会降低碳因子。`,
+          "取消这些线的改造勾选，或至少间隔 2 个季度后再改造。",
         ),
       );
     }
@@ -881,7 +965,7 @@
       recruitmentCost + trainingCost + severanceCost + salaryCost;
 
     const rndCost = nonNegative(q.rnd);
-    const retrofitCount = nonNegative(q.retrofitCount);
+    const retrofitCount = validRetrofitLines.length;
     const retrofitCost = retrofitCount * 100000;
 
     const carbon = calculateCarbon(
@@ -1009,12 +1093,28 @@
         equipmentDepreciation +
         lineInvestment,
     );
-    const nextExistingProductionLines = allProductionLines.map((line) => ({
-      ...line,
-      capacity: Math.floor(nonNegative(line.capacity) * 0.975),
-      enabled: true,
-      capacityOverride: false,
-    }));
+    const nextExistingProductionLines = allProductionLines.map((line) => {
+      const retrofitApplied = retrofitLineIds.has(line.id);
+      const nextCarbonFactor = retrofitApplied
+        ? Math.round(
+            nonNegative(line.carbonFactor) *
+              (1 - RETROFIT_CARBON_REDUCTION_RATE) *
+              100,
+          ) / 100
+        : nonNegative(line.carbonFactor);
+      return {
+        ...line,
+        capacity: Math.floor(nonNegative(line.capacity) * 0.975),
+        carbonFactor: nextCarbonFactor,
+        enabled: true,
+        capacityOverride: false,
+        carbonFactorOverride: false,
+        retrofitting: false,
+        lastRetrofitQuarter: retrofitApplied
+          ? quarterNumber
+          : line.lastRetrofitQuarter,
+      };
+    });
     const nextLineId =
       nextExistingProductionLines.reduce(
         (maxId, line) => Math.max(maxId, line.id),
@@ -1028,12 +1128,23 @@
         carbonFactor: nonNegative(q.carbonFactor),
         enabled: true,
         capacityOverride: false,
+        carbonFactorOverride: false,
+        retrofitting: false,
+        lastRetrofitQuarter: null,
       }),
     );
     const endingProductionLines = [
       ...nextExistingProductionLines,
       ...purchasedProductionLines,
     ];
+    lineAllocations.forEach((line) => {
+      const nextLine = endingProductionLines.find(
+        (next) => next.id === line.id,
+      );
+      line.nextCarbonFactor = nextLine
+        ? nextLine.carbonFactor
+        : line.carbonFactor;
+    });
     const endingLines = endingProductionLines.length;
     const endingCapacity = endingProductionLines.reduce(
       (sum, line) => sum + nonNegative(line.capacity),
@@ -1153,6 +1264,11 @@
         weightedCarbonFactor,
         currentRawProductCapacity,
         nextQuarterLines: endingProductionLines,
+        retrofitCount,
+        retrofitLineIds: Array.from(retrofitLineIds),
+        invalidRetrofitLineIds: invalidRetrofitLines.map(
+          (line) => line.id,
+        ),
       },
       rawMaterials: {
         price: rawPrice,
@@ -1484,6 +1600,7 @@
     LINE_PURCHASE_COST,
     LINE_ORDER_COST,
     LINE_MAINTENANCE_COST,
+    RETROFIT_CARBON_REDUCTION_RATE,
     TECHNICIANS_PER_LINE,
     PRODUCT_BOOK_VALUE,
     MARKET_NAMES,
@@ -1492,6 +1609,7 @@
     DEFAULT_SETTINGS,
     DEFAULT_SETUP,
     createDefaultState,
+    createBlankState,
     normalizeState,
     rawMaterialOrderFee,
     staffRequiredForSales,

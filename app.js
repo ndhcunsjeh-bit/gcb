@@ -53,6 +53,7 @@
         console.warn(error);
       }
     }, 220);
+    window.SharedWorkspace?.localChanged(state);
   }
 
   function escapeHtml(value) {
@@ -303,7 +304,7 @@
         ${inputRow("本期原料价格", `quarters.${qIndex}.rawPrice`, q.rawPrice, 0.01, "按平台当期行情填写", `<span data-live="rawOrderFee">${money(result.rawMaterials.orderFee)} 订购费</span>`)}
         ${inputRow("非正常急采量", `quarters.${qIndex}.urgentRawQty`, q.urgentRawQty, 1000, "当季可用，每单位额外 1 元", `<span data-live="urgentRawQty">${count(result.rawMaterials.urgentQty)}</span>`)}
         ${inputRow("生产线采购数量", `quarters.${qIndex}.linePurchase`, q.linePurchase, 1, "50 万 / 条 + 10 万订购费；下一季启用", `<span data-live="linePurchaseCost">${money(result.cashFlow.lineInvestment + result.budgets.lineOrderCost)}</span>`)}
-        ${inputRow("节能降碳改造生产线数", `quarters.${qIndex}.retrofitCount`, q.retrofitCount, 1, "单线单次 10 万；同线至少间隔 2 季", `<span data-live="retrofitCost">${money(result.budgets.retrofit)}</span>`)}
+        ${staticRow("节能降碳改造生产线数", `<span data-live-retrofit-count>${count(result.production.retrofitCount)} 条</span>`, `在生产研发部勾选改造线路；单线 10 万，预计 ${money(result.budgets.retrofit)}`)}
       `,
     );
     const productionSection = section(
@@ -318,7 +319,7 @@
       `,
     );
     const marketSection = renderMarketSection(qIndex, q, result);
-    const logisticsSection = renderTransferSection(qIndex, q, result);
+    const logisticsSection = renderLogisticsSection(qIndex, q, result);
     const humanResourcesSection = section(
       "人力资源部决策",
       "新招人员本季培训，下一季转为正式员工；解聘立即发生。",
@@ -353,8 +354,8 @@
       overview: "汇总本季采购预算、生产、利润、现金与碳履约风险，并快速进入各部门。",
       procurement: "填写原料、生产线及低碳改造采购，查看采购预算和现金影响。",
       production: "填写生产计划，分配各生产线产量并核对原料和碳排放。",
-      market: "填写各市场售价、投放量、预计销量与营销投入。",
-      logistics: "安排市场间紧急调拨，查看调拨固定费和变动费。",
+      market: "填写各市场售价、预计销量与营销投入；投放量由物流部决定。",
+      logistics: "决定东、西、南、北市场投放量，并安排市场间紧急调拨。",
       hr: "处理技术工人和市场人员的招聘、培训、解聘与工资。",
       finance: "填写借款、还款和分红，查看利润、现金及负债结果。",
       carbon: "填写碳排放参数和 CEA/CCER 采购，查看履约缺口。",
@@ -433,9 +434,20 @@
             <span class="result-badge blue">紧急调拨费用</span>
           </div>
           <div class="result-list">
+            ${resultLine("计划生产量", count(result.production.plan))}
+            ${resultLine("已分配投放量", count(result.markets.allocation))}
+            ${resultLine(
+              result.markets.allocation > result.production.plan
+                ? "超出计划量"
+                : "未分配数量",
+              count(
+                Math.abs(
+                  result.production.plan - result.markets.allocation,
+                ),
+              ),
+            )}
             ${resultLine("运输费用", money(result.markets.transportCost))}
             ${resultLine("紧急调拨费用", money(result.markets.transferCost))}
-            ${resultLine("市场投放量合计", count(result.markets.allocation))}
             ${resultLine("预计销量合计", count(result.markets.expectedSales))}
           </div>
         </section>
@@ -534,7 +546,7 @@
         <div class="production-details-head">
           <div>
             <h4>生产线明细与原料可生产量</h4>
-            <p>勾选本季启用的生产线；产量按“产能高、碳因子低、编号大”优先分配。</p>
+            <p>勾选启用与需要改造的生产线；改造效果按 15% 降幅在下一季更新碳因子。</p>
           </div>
           <span data-live-enabled-lines>${count(result.lines.enabled)} 条启用 / ${count(result.lines.staffed)} 条可运行</span>
         </div>
@@ -561,9 +573,11 @@
                 <th>编号</th>
                 <th>产能</th>
                 <th>碳排放因子<br><small>吨/千个产品</small></th>
+                <th>本季改造</th>
                 <th>运行状态</th>
                 <th>本季产量</th>
                 <th>碳排放量<br><small>吨</small></th>
+                <th>改造后下季因子</th>
               </tr>
             </thead>
             <tbody>
@@ -587,10 +601,19 @@
                   </td>
                   <th>${line.id}</th>
                   <td>${numberInput(`quarters.${qIndex}.productionLines.${lineIndex}.capacity`, Math.round(line.capacity), { step: 1, label: `生产线${line.id}产能` })}</td>
-                  <td>${numberInput(`quarters.${qIndex}.productionLines.${lineIndex}.carbonFactor`, line.carbonFactor, { step: 0.01, label: `生产线${line.id}碳排放因子` })}</td>
+                  <td class="calc-cell" data-live-line-factor="${line.id}">${line.carbonFactor.toFixed(2)}</td>
+                  <td>
+                    <input class="line-enabled-input" type="checkbox"
+                      data-path="quarters.${qIndex}.productionLines.${lineIndex}.retrofitting"
+                      ${line.retrofitting ? "checked" : ""}
+                      ${!line.canRetrofit && !line.retrofitting ? "disabled" : ""}
+                      aria-label="本季改造生产线${line.id}"
+                      title="${line.canRetrofit ? "单线改造费用 10 万，效果下一季生效" : "距上次改造不足 2 个季度"}">
+                  </td>
                   <td class="calc-cell" data-live-line-status="${line.id}">${line.enabled ? (line.runnable ? "运行" : "技工不足") : "未启用"}</td>
                   <td class="calc-cell" data-live-line-production="${line.id}">${count(line.production)}</td>
                   <td class="calc-cell emissions-cell" data-live-line-emissions="${line.id}">${line.emissions.toFixed(3)}</td>
+                  <td class="calc-cell next-factor-cell" data-live-line-next-factor="${line.id}">${(line.nextCarbonFactor ?? line.carbonFactor).toFixed(2)}</td>
                 </tr>`;
                   },
                 )
@@ -598,9 +621,10 @@
             </tbody>
             <tfoot>
               <tr>
-                <th colspan="5">合计</th>
+                <th colspan="6">合计</th>
                 <td data-live-line-production-total>${count(result.production.actual)}</td>
                 <td data-live-line-emissions-total>${result.production.emissions.toFixed(3)}</td>
+                <td>—</td>
               </tr>
             </tfoot>
           </table>
@@ -613,13 +637,13 @@
     return `
       <section class="sheet-section section-market">
         <div class="section-head">
-          <div><h3>市场部与物流投放</h3><p>价格区间 ${'\u005b'}5 元，9 元${'\u005d'}；预计销量不能大于投放量与可供产品。</p></div>
+          <div><h3>市场部决策</h3><p>价格区间 ${'\u005b'}5 元，9 元${'\u005d'}；各市场投放量请在物流部填写。</p></div>
           <span>4 MARKETS</span>
         </div>
         <div class="table-scroll">
           <table class="input-table">
             <thead>
-              <tr><th>市场</th><th>单价</th><th>投放量</th><th>预计销量</th><th>营销投入</th><th>所需人员</th></tr>
+              <tr><th>市场</th><th>单价</th><th>预计销量</th><th>营销投入</th><th>物流投放量</th><th>所需人员</th></tr>
             </thead>
             <tbody>
               ${q.markets
@@ -628,9 +652,9 @@
                 <tr>
                   <th>${escapeHtml(market.name)}部</th>
                   <td>${numberInput(`quarters.${qIndex}.markets.${marketIndex}.price`, market.price, { step: 0.1, label: market.name + "单价" })}</td>
-                  <td>${numberInput(`quarters.${qIndex}.markets.${marketIndex}.allocation`, market.allocation, { step: 1000, label: market.name + "投放量" })}</td>
                   <td>${numberInput(`quarters.${qIndex}.markets.${marketIndex}.expectedSales`, market.expectedSales, { step: 1000, label: market.name + "预计销量" })}</td>
                   <td>${numberInput(`quarters.${qIndex}.markets.${marketIndex}.marketing`, market.marketing, { step: 1000, label: market.name + "营销费用" })}</td>
+                  <td class="calc-cell">${count(result.markets.details[marketIndex].allocation)}</td>
                   <td class="calc-cell">${count(result.markets.details[marketIndex].requiredStaff)} 人</td>
                 </tr>`,
                 )
@@ -640,15 +664,63 @@
               <tr>
                 <th>合计</th>
                 <td>—</td>
-                <td>${count(result.markets.allocation)}</td>
                 <td>${count(result.markets.expectedSales)}</td>
                 <td>${money(result.markets.marketingCost)}</td>
+                <td>${count(result.markets.allocation)}</td>
                 <td class="calc-cell">${count(result.markets.requiredStaff)} 人</td>
               </tr>
             </tfoot>
           </table>
         </div>
       </section>
+    `;
+  }
+
+  function renderLogisticsSection(qIndex, q, result) {
+    const allocated = result.markets.allocation;
+    const plan = result.production.plan;
+    const remaining = plan - allocated;
+    return `
+      <section class="sheet-section section-logistics-plan">
+        <div class="section-head">
+          <div>
+            <h3>产品投放计划</h3>
+            <p>物流部决定各市场投放量；四个市场投放量合计应等于计划生产量。</p>
+          </div>
+          <span>LOGISTICS PLAN</span>
+        </div>
+        <div class="logistics-plan-body">
+          <div class="logistics-plan-reference">
+            <span>本季计划生产量</span>
+            <strong data-live-logistics-plan>${count(plan)}</strong>
+            <small>投放量由物流部填写</small>
+          </div>
+          <div class="market-allocation-grid">
+            ${q.markets
+              .map(
+                (market, marketIndex) => `
+                <label class="market-allocation-card">
+                  <span>${escapeHtml(market.name)}部市场</span>
+                  <div>
+                    ${numberInput(`quarters.${qIndex}.markets.${marketIndex}.allocation`, market.allocation, { step: 1000, label: market.name + "部投放量" })}
+                    <small>预计销量 ${count(result.markets.details[marketIndex].expectedSales)}</small>
+                  </div>
+                </label>`,
+              )
+              .join("")}
+          </div>
+          <div class="logistics-allocation-summary">
+            <div><span>已分配投放量</span><strong data-live-logistics-allocated>${count(allocated)}</strong></div>
+            <div><span>计划生产量</span><strong data-live-logistics-plan-summary>${count(plan)}</strong></div>
+            <div class="${remaining === 0 ? "is-good" : "is-warning"}">
+              <span data-live-logistics-remaining-label>${remaining >= 0 ? "尚未分配" : "超过计划"}</span>
+              <strong data-live-logistics-remaining>${count(Math.abs(remaining))}</strong>
+            </div>
+            <div><span>运输费用</span><strong data-live-logistics-transport>${money(result.markets.transportCost)}</strong></div>
+          </div>
+        </div>
+      </section>
+      ${renderTransferSection(qIndex, q, result)}
     `;
   }
 
@@ -677,6 +749,7 @@
   function renderCarbonSection(qIndex, q, result) {
     const carbon = result.carbon;
     return section("碳管理部决策", "免费配额按实际产量计算；CCER 最多抵销当季排放的一部分。", `
+      ${renderCarbonLineTable(qIndex, q, result)}
       ${staticRow("加权平均碳排放因子", `<span data-live-carbon-factor>${carbon.averageFactor.toFixed(3)} 吨 / 千个</span>`, "由生产线明细自动汇总")}
       ${inputRow("碳排放基准值", `quarters.${qIndex}.carbonBenchmark`, q.carbonBenchmark, 0.01, "按本期教师端设置", `<span data-live="freeAllocation">${count(carbon.freeAllocation)}</span>`)}
       ${inputRow("季度下降系数", `quarters.${qIndex}.carbonDeclineFactor`, q.carbonDeclineFactor, 0.01, "0—1.00", carbon.freeAllocation + " 免费配额")}
@@ -685,6 +758,71 @@
       ${inputRow("CCER 采购数量", `quarters.${qIndex}.ccerBuyQty`, q.ccerBuyQty, 1, "不得超过可抵销上限", Model.formatCarbon(carbon.ccerUsed) + " 已抵")}
       ${inputRow("CCER 成交价", `quarters.${qIndex}.ccerPrice`, q.ccerPrice, 0.1, "元 / 吨", money(carbon.ccerSpend))}
     `);
+  }
+
+  function renderCarbonLineTable(qIndex, q, result) {
+    const lines = [...(result.production.lineAllocations || [])].sort(
+      (a, b) => b.id - a.id,
+    );
+    return `
+      <div class="carbon-line-details">
+        <div class="carbon-line-head">
+          <div>
+            <h4>生产线碳排放同步表</h4>
+            <p>容量、产量和运行状态由生产部同步；碳管理部只能修改各线碳排放因子。</p>
+          </div>
+          <span>仅碳因子可编辑</span>
+        </div>
+        <div class="table-scroll">
+          <table class="line-production-table carbon-line-table">
+            <thead>
+              <tr>
+                <th>编号</th>
+                <th>产能</th>
+                <th>碳排放因子<br><small>吨/千个产品</small></th>
+                <th>本季改造</th>
+                <th>运行状态</th>
+                <th>本季产量</th>
+                <th>碳排放量<br><small>吨</small></th>
+                <th>改造后下季因子</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${lines
+                .map((line) => {
+                  const configuredIndex = q.productionLines.findIndex(
+                    (item) => Number(item.id) === Number(line.id),
+                  );
+                  const lineIndex =
+                    configuredIndex >= 0
+                      ? configuredIndex
+                      : Math.max(0, line.id - 1);
+                  return `
+                    <tr class="${line.enabled ? "" : "is-disabled"}">
+                      <th>${line.id}</th>
+                      <td>${count(line.capacity)}</td>
+                      <td>${numberInput(`quarters.${qIndex}.productionLines.${lineIndex}.carbonFactor`, line.carbonFactor, { step: 0.01, label: `生产线${line.id}碳排放因子` })}</td>
+                      <td class="calc-cell">${line.retrofitApplied ? "已改造" : line.retrofitting ? "待处理" : "否"}</td>
+                      <td class="calc-cell">${line.enabled ? (line.runnable ? "运行" : "技工不足") : "未启用"}</td>
+                      <td class="calc-cell" data-live-line-production="${line.id}">${count(line.production)}</td>
+                      <td class="calc-cell emissions-cell" data-live-line-emissions="${line.id}">${line.emissions.toFixed(3)}</td>
+                      <td class="calc-cell next-factor-cell" data-live-line-next-factor="${line.id}">${(line.nextCarbonFactor ?? line.carbonFactor).toFixed(2)}</td>
+                    </tr>`;
+                })
+                .join("")}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th colspan="5">合计</th>
+                <td data-live-line-production-total>${count(result.production.actual)}</td>
+                <td data-live-line-emissions-total>${result.production.emissions.toFixed(3)}</td>
+                <td>—</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    `;
   }
 
   function renderBudgetPanel(result) {
@@ -1278,7 +1416,7 @@
     if (!input) return;
     const path = input.dataset.path;
     const lineMatch = path.match(
-      /^quarters\.(\d+)\.productionLines\.(\d+)\.(capacity|carbonFactor|enabled)$/,
+      /^quarters\.(\d+)\.productionLines\.(\d+)\.(capacity|carbonFactor|enabled|retrofitting)$/,
     );
     if (lineMatch) {
       const lineQuarterIndex = Number(lineMatch[1]);
@@ -1291,6 +1429,14 @@
         state.quarters[
           lineQuarterIndex
         ].productionLines[lineIndex].capacityOverride = true;
+      }
+      if (
+        lineMatch[3] === "carbonFactor" &&
+        state.quarters[lineQuarterIndex]?.productionLines[lineIndex]
+      ) {
+        state.quarters[
+          lineQuarterIndex
+        ].productionLines[lineIndex].carbonFactorOverride = true;
       }
     }
 
@@ -1335,6 +1481,9 @@
       carbonFactor: line.carbonFactor,
       enabled: line.enabled,
       capacityOverride: false,
+      carbonFactorOverride: false,
+      retrofitting: false,
+      lastRetrofitQuarter: line.lastRetrofitQuarter ?? null,
     }));
   }
 
@@ -1374,7 +1523,41 @@
         node.textContent = value;
       });
     });
+    refreshLogisticsLiveValues(result);
     refreshProductionLiveValues(result);
+  }
+
+  function refreshLogisticsLiveValues(result) {
+    const setText = (selector, value) => {
+      document.querySelectorAll(selector).forEach((node) => {
+        node.textContent = value;
+      });
+    };
+    const plan = result.production.plan;
+    const allocated = result.markets.allocation;
+    const remaining = plan - allocated;
+    setText("[data-live-logistics-plan]", count(plan));
+    setText("[data-live-logistics-plan-summary]", count(plan));
+    setText("[data-live-logistics-allocated]", count(allocated));
+    setText(
+      "[data-live-logistics-remaining]",
+      count(Math.abs(remaining)),
+    );
+    setText(
+      "[data-live-logistics-remaining-label]",
+      remaining >= 0 ? "尚未分配" : "超过计划",
+    );
+    setText(
+      "[data-live-logistics-transport]",
+      money(result.markets.transportCost),
+    );
+    const remainingNode = document.querySelector(
+      "[data-live-logistics-remaining]",
+    )?.parentElement;
+    if (remainingNode) {
+      remainingNode.classList.toggle("is-good", remaining === 0);
+      remainingNode.classList.toggle("is-warning", remaining !== 0);
+    }
   }
 
   function refreshProductionLiveValues(result) {
@@ -1418,11 +1601,19 @@
       "[data-live-carbon-factor]",
       `${result.carbon.averageFactor.toFixed(3)} 吨 / 千个`,
     );
+    setText(
+      "[data-live-retrofit-count]",
+      `${count(result.production.retrofitCount)} 条`,
+    );
 
     (result.production.lineAllocations || []).forEach((line) => {
       setText(
         `[data-live-line-status="${line.id}"]`,
         line.enabled ? (line.runnable ? "运行" : "技工不足") : "未启用",
+      );
+      setText(
+        `[data-live-line-factor="${line.id}"]`,
+        line.carbonFactor.toFixed(2),
       );
       setText(
         `[data-live-line-production="${line.id}"]`,
@@ -1431,6 +1622,10 @@
       setText(
         `[data-live-line-emissions="${line.id}"]`,
         line.emissions.toFixed(3),
+      );
+      setText(
+        `[data-live-line-next-factor="${line.id}"]`,
+        (line.nextCarbonFactor ?? line.carbonFactor).toFixed(2),
       );
     });
 
@@ -1475,19 +1670,23 @@
       activeDepartment = departmentButton.dataset.department;
       render();
       window.requestAnimationFrame(() => {
-        const heading = document.querySelector(".department-heading");
-        if (!heading) return;
+        const metrics = elements.topMetrics;
+        if (!metrics) return;
         const offset =
           elements.departmentTabs.getBoundingClientRect().height + 16;
-        window.scrollTo({
-          top: Math.max(
-            0,
-            heading.getBoundingClientRect().top +
-              window.scrollY -
-              offset,
-          ),
-          behavior: "smooth",
-        });
+        const metricsRect = metrics.getBoundingClientRect();
+        if (
+          metricsRect.top < offset ||
+          metricsRect.bottom > window.innerHeight
+        ) {
+          window.scrollTo({
+            top: Math.max(
+              0,
+              metricsRect.top + window.scrollY - offset,
+            ),
+            behavior: "smooth",
+          });
+        }
       });
       return;
     }
@@ -1710,6 +1909,24 @@
       node.classList.remove("is-visible");
     }, 2600);
   }
+
+  window.LowCarbonApp = {
+    getState: () => Model.clone(state),
+    applySharedState(nextState) {
+      state = Model.normalizeState(nextState);
+      project = Model.calculateProject(state);
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify(state),
+        );
+      } catch (error) {
+        console.warn(error);
+      }
+      render();
+    },
+    showToast: toast,
+  };
 
   elements.content.addEventListener("input", handleInput);
   document.addEventListener("click", handleClick);
