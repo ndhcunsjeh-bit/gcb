@@ -7,7 +7,9 @@ import argparse
 import hmac
 import json
 import os
+import shutil
 import socket
+import subprocess
 import threading
 import time
 from datetime import datetime
@@ -21,9 +23,62 @@ from urllib.parse import urlparse
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 STATE_FILE = DATA_DIR / "shared_workspace.json"
+PLATFORM_CONNECTION_FILE = DATA_DIR / "platform_connection.json"
 CONFIG_FILE = BASE_DIR / "shared_config.json"
 LOCAL_CONFIG_FILE = BASE_DIR / "shared_config.local.json"
 MAX_BODY_BYTES = 8 * 1024 * 1024
+
+
+def load_platform_connection() -> dict[str, Any]:
+    if not PLATFORM_CONNECTION_FILE.exists():
+        return {}
+    try:
+        with PLATFORM_CONNECTION_FILE.open("r", encoding="utf-8") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_platform_connection(data: dict[str, Any]) -> None:
+    PLATFORM_CONNECTION_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporary = PLATFORM_CONNECTION_FILE.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
+    os.replace(temporary, PLATFORM_CONNECTION_FILE)
+    try:
+        os.chmod(PLATFORM_CONNECTION_FILE, 0o600)
+    except OSError:
+        pass
+
+
+def run_platform_connector(payload: dict[str, Any]) -> dict[str, Any]:
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("未找到 Node.js，无法连接运营平台")
+    script = BASE_DIR / "platform_connector.mjs"
+    try:
+        completed = subprocess.run(
+            [node, str(script)],
+            input=json.dumps(payload, ensure_ascii=False),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
+            cwd=str(BASE_DIR),
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError("连接运营平台超时") from error
+    output = (completed.stdout or "").strip()
+    try:
+        parsed = json.loads(output)
+    except ValueError as error:
+        detail = (completed.stderr or output or "未知错误").strip()
+        raise RuntimeError(f"平台连接器返回异常：{detail[:300]}") from error
+    if not parsed.get("ok"):
+        raise RuntimeError(parsed.get("error") or "平台连接失败")
+    return parsed["result"]
 
 
 def load_config() -> dict[str, Any]:
@@ -265,6 +320,21 @@ class SharedRequestHandler(SimpleHTTPRequestHandler):
                 {"ok": True, **self.workspace.snapshot(self.client_id())},
             )
             return
+        if path == "/api/platform/status":
+            if not self.require_invite():
+                return
+            connection = load_platform_connection()
+            self.send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": True,
+                    "connected": bool(connection.get("token")),
+                    "baseUrl": connection.get("baseUrl")
+                    or "http://59.110.233.128:8898/api",
+                    "company": connection.get("company"),
+                },
+            )
+            return
         super().do_GET()
 
     def do_POST(self) -> None:
@@ -295,6 +365,100 @@ class SharedRequestHandler(SimpleHTTPRequestHandler):
                 return
             result = self.workspace.patch(patches[:2000])
             self.send_json(HTTPStatus.OK, {"ok": True, **result})
+            return
+
+        if path == "/api/platform/connect":
+            if not self.require_invite():
+                return
+            payload = self.read_json()
+            if payload is None:
+                return
+            token = str(payload.get("token") or "").strip()
+            base_url = str(
+                payload.get("baseUrl")
+                or "http://59.110.233.128:8898/api"
+            ).strip()
+            if not token:
+                self.send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"ok": False, "error": "missing_token"},
+                )
+                return
+            try:
+                result = run_platform_connector(
+                    {
+                        "action": "test",
+                        "token": token,
+                        "baseUrl": base_url,
+                    }
+                )
+                save_platform_connection(
+                    {
+                        "token": token,
+                        "baseUrl": base_url,
+                        "company": result.get("company"),
+                        "connectedAt": datetime.now().isoformat(
+                            timespec="seconds"
+                        ),
+                    }
+                )
+                self.send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "connected": True, "result": result},
+                )
+            except Exception as error:
+                self.send_json(
+                    HTTPStatus.BAD_GATEWAY,
+                    {"ok": False, "error": str(error)},
+                )
+            return
+
+        if path == "/api/platform/sync":
+            if not self.require_invite():
+                return
+            payload = self.read_json()
+            if payload is None:
+                return
+            connection = load_platform_connection()
+            token = str(connection.get("token") or "").strip()
+            if not token:
+                self.send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"ok": False, "error": "platform_not_connected"},
+                )
+                return
+            try:
+                result = run_platform_connector(
+                    {
+                        "action": "syncHistory",
+                        "token": token,
+                        "baseUrl": connection.get("baseUrl"),
+                        "quarter": payload.get("quarter"),
+                        "raceId": payload.get("raceId"),
+                    }
+                )
+                connection["company"] = result.get("company")
+                connection["lastSyncAt"] = result.get("syncedAt")
+                save_platform_connection(connection)
+                self.send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "result": result},
+                )
+            except Exception as error:
+                self.send_json(
+                    HTTPStatus.BAD_GATEWAY,
+                    {"ok": False, "error": str(error)},
+                )
+            return
+
+        if path == "/api/platform/disconnect":
+            if not self.require_invite():
+                return
+            try:
+                PLATFORM_CONNECTION_FILE.unlink(missing_ok=True)
+            except OSError:
+                pass
+            self.send_json(HTTPStatus.OK, {"ok": True, "connected": False})
             return
 
         if path == "/api/admin/reset":

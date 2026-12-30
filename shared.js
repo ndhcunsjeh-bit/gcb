@@ -152,6 +152,7 @@
       }
       document.getElementById("inviteGate").classList.add("is-hidden");
       updateSharedStatus("已连接");
+      window.dispatchEvent(new CustomEvent("shared-workspace-ready"));
       startPolling();
     } catch (error) {
       joined = false;

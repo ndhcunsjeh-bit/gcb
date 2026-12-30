@@ -291,8 +291,6 @@
     const qIndex = quarterIndex();
     const q = state.quarters[qIndex];
     const result = currentResult();
-    const previous =
-      qIndex === 0 ? { quarterNumber: 0, cashFlow: { endingCash: project.setup.remainingCash } } : project.results[qIndex - 1];
     const department =
       DEPARTMENTS.find((item) => item.key === activeDepartment) ||
       DEPARTMENTS[0];
@@ -303,6 +301,9 @@
         ${inputRow("正常原材料采购量", `quarters.${qIndex}.normalRawQty`, q.normalRawQty, 1000, "下一季进入可用库存", `<span data-live="rawPurchaseCash">${money(result.rawMaterials.purchaseCash)}</span>`)}
         ${inputRow("本期原料价格", `quarters.${qIndex}.rawPrice`, q.rawPrice, 0.01, "按平台当期行情填写", `<span data-live="rawOrderFee">${money(result.rawMaterials.orderFee)} 订购费</span>`)}
         ${inputRow("非正常急采量", `quarters.${qIndex}.urgentRawQty`, q.urgentRawQty, 1000, "当季可用，每单位额外 1 元", `<span data-live="urgentRawQty">${count(result.rawMaterials.urgentQty)}</span>`)}
+        ${staticRow("本季采购原料可生产", `<span data-live-purchased-production>${count(Math.floor((result.rawMaterials.normalOrderQty + result.rawMaterials.urgentQty) / Model.MATERIALS_PER_PRODUCT))} 个</span>`, "按正常采购与急采合计 ÷ 1.35")}
+        ${staticRow("采购后总原材料量", `<span data-live-post-purchase-raw>${count(result.rawMaterials.endingQty)}</span>`, "当前生产结算后的库存 + 本季正常采购")}
+        ${staticRow("采购后总原料可生产", `<span data-live-post-purchase-production>${count(Math.floor(result.rawMaterials.endingQty / Model.MATERIALS_PER_PRODUCT))} 个</span>`, "采购结算后下季总原材料量 ÷ 1.35，向下取整")}
         ${inputRow("生产线采购数量", `quarters.${qIndex}.linePurchase`, q.linePurchase, 1, "50 万 / 条 + 10 万订购费；下一季启用", `<span data-live="linePurchaseCost">${money(result.cashFlow.lineInvestment + result.budgets.lineOrderCost)}</span>`)}
         ${staticRow("节能降碳改造生产线数", `<span data-live-retrofit-count>${count(result.production.retrofitCount)} 条</span>`, `在生产研发部勾选改造线路；单线 10 万，预计 ${money(result.budgets.retrofit)}`)}
       `,
@@ -373,7 +374,7 @@
         </div>
         <div class="period-ribbon">
           <span>期初现金</span>
-          <strong>${wan(previous.cashFlow.endingCash)}</strong>
+          <strong>${wan(result.opening.cash)}</strong>
         </div>
       </div>
 
@@ -1603,6 +1604,15 @@
     setText("[data-live-raw-ending]", count(ending));
     setText("[data-live-raw-ending-products]", count(endingProducts));
     setText(
+      "[data-live-purchased-production]",
+      `${count(Math.floor((result.rawMaterials.normalOrderQty + result.rawMaterials.urgentQty) / Model.MATERIALS_PER_PRODUCT))} 个`,
+    );
+    setText("[data-live-post-purchase-raw]", count(ending));
+    setText(
+      "[data-live-post-purchase-production]",
+      `${count(endingProducts)} 个`,
+    );
+    setText(
       "[data-live-line-production-total]",
       count(result.production.actual),
     );
@@ -1951,6 +1961,15 @@
       } catch (error) {
         console.warn(error);
       }
+      render();
+    },
+    focusQuarter(quarter) {
+      activeQuarter = Math.max(
+        0,
+        Math.min(Model.QUARTER_COUNT, Number(quarter) || 0),
+      );
+      activeView = "calculator";
+      activeDepartment = activeQuarter === 0 ? "overview" : activeDepartment;
       render();
     },
     showToast: toast,

@@ -171,6 +171,11 @@
       modelVersion: 3,
       settings: Object.assign(base.settings, state.settings || {}),
       setup: Object.assign(base.setup, state.setup || {}),
+      platformSnapshots:
+        state.platformSnapshots &&
+        typeof state.platformSnapshots === "object"
+          ? clone(state.platformSnapshots)
+          : {},
       quarters: [],
     };
 
@@ -1451,10 +1456,18 @@
       : (production * factor) / 1000;
     const averageFactor =
       production > 0 ? (emissions * 1000) / production : factor;
-    const freeAllocation = Math.round(
-      (production / 1000) * benchmark * declineFactor,
-    );
-    const openingFreeCEA = nonNegative(openingState.freeCEA);
+    const freeAllocation = Number.isFinite(
+      Number(openingState.freeAllocationOverride),
+    )
+      ? nonNegative(openingState.freeAllocationOverride)
+      : Math.round(
+          (production / 1000) * benchmark * declineFactor,
+        );
+    const openingFreeCEA = Number.isFinite(
+      Number(openingState.freeCEA),
+    )
+      ? Number(openingState.freeCEA)
+      : 0;
     const openingPurchasedCEA = nonNegative(openingState.purchasedCEA);
     const ceaBuyQty = nonNegative(quarter.ceaBuyQty);
     const ccerBuyQty = nonNegative(quarter.ccerBuyQty);
@@ -1466,10 +1479,19 @@
     const ccerUsed = Math.min(availableCCER, ccerOffsetLimit);
     const emissionsAfterCCER = Math.max(0, emissions - ccerUsed);
     const availableCEA = availableFreeCEA + availablePurchasedCEA;
-    const actualCEAUsed = Math.min(emissionsAfterCCER, availableCEA);
-    const freeCEAUsed = Math.min(availableFreeCEA, actualCEAUsed);
+    const actualCEAUsed = Math.min(
+      emissionsAfterCCER,
+      Math.max(0, availableCEA),
+    );
+    const freeCEAUsed = Math.min(
+      Math.max(0, availableFreeCEA),
+      actualCEAUsed,
+    );
     const purchasedCEAUsed = Math.max(0, actualCEAUsed - freeCEAUsed);
-    const unsettled = Math.max(0, emissionsAfterCCER - actualCEAUsed);
+    const unsettled = Math.max(
+      0,
+      emissionsAfterCCER - availableCEA,
+    );
     const ceaSpend = ceaBuyQty * marketPrice;
     const ccerSpend = ccerBuyQty * nonNegative(quarter.ccerPrice);
     const gapBeforePurchase = Math.max(
@@ -1544,7 +1566,9 @@
       const quarterResult = calculateQuarter(
         state.settings,
         state.quarters[index],
-        current,
+        state.platformSnapshots?.[index + 1]
+          ? { ...current, ...state.platformSnapshots[index + 1] }
+          : current,
         index + 1,
       );
       results.push(quarterResult);
