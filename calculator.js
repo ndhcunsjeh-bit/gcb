@@ -724,8 +724,12 @@
           endingRawQty
         : rawPrice;
     const rawOrderFee = rawMaterialOrderFee(normalRawQty);
+    const normalRawPurchaseCash = normalRawQty * rawPrice;
+    const urgentRawPurchaseCash = urgentRawQty * (rawPrice + 1);
+    const urgentRawPremium = urgentRawQty;
+    const urgentRawGoodsCash = urgentRawPurchaseCash - urgentRawPremium;
     const rawPurchaseCash =
-      normalRawQty * rawPrice + urgentRawQty * (rawPrice + 1);
+      normalRawPurchaseCash + urgentRawPurchaseCash;
 
     if (
       productionPlan > 0 &&
@@ -1329,6 +1333,10 @@
         shortageForPlan: rawShortageForPlan,
         recommendedUrgentQty: rawRecommendation,
         orderFee: rawOrderFee,
+        normalPurchaseCash: normalRawPurchaseCash,
+        urgentPurchaseCash: urgentRawPurchaseCash,
+        urgentGoodsCash: urgentRawGoodsCash,
+        urgentPremium: urgentRawPremium,
         purchaseCash: rawPurchaseCash,
         materialCost,
       },
@@ -1410,6 +1418,8 @@
       },
       budgets: {
         rawPurchase: rawPurchaseCash,
+        rawNormalPurchase: normalRawPurchaseCash,
+        rawUrgentPurchase: urgentRawPurchaseCash,
         rawOrderFee,
         linePurchase: lineInvestment,
         lineOrderCost,

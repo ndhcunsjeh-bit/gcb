@@ -298,9 +298,9 @@
       "采购部决策",
       "采购预算会随数量、价格及生产线投资上限同步变化。",
       `
-        ${inputRow("正常原材料采购量", `quarters.${qIndex}.normalRawQty`, q.normalRawQty, 1000, "下一季进入可用库存", `<span data-live="rawPurchaseCash">${money(result.rawMaterials.purchaseCash)}</span>`)}
+        ${inputRow("正常原材料采购量", `quarters.${qIndex}.normalRawQty`, q.normalRawQty, 1000, "下一季进入可用库存", `<span data-live="normalRawPurchaseCash">${money(result.rawMaterials.normalPurchaseCash)}</span>`)}
         ${inputRow("本期原料价格", `quarters.${qIndex}.rawPrice`, q.rawPrice, 0.01, "按平台当期行情填写", `<span data-live="rawOrderFee">${money(result.rawMaterials.orderFee)} 订购费</span>`)}
-        ${inputRow("非正常急采量", `quarters.${qIndex}.urgentRawQty`, q.urgentRawQty, 1000, "当季可用，每单位额外 1 元", `<span data-live="urgentRawQty">${count(result.rawMaterials.urgentQty)}</span>`)}
+        ${inputRow("非正常急采量", `quarters.${qIndex}.urgentRawQty`, q.urgentRawQty, 1000, "当季可用；按（本期价 + 1 元）/ 单位付款", `<span data-live="urgentRawPurchaseCash">${money(result.rawMaterials.urgentPurchaseCash)}</span>`)}
         ${staticRow("本季采购原料可生产", `<span data-live-purchased-production>${count(Math.floor((result.rawMaterials.normalOrderQty + result.rawMaterials.urgentQty) / Model.MATERIALS_PER_PRODUCT))} 个</span>`, "按正常采购与急采合计 ÷ 1.35")}
         ${staticRow("采购后总原材料量", `<span data-live-post-purchase-raw>${count(result.rawMaterials.endingQty)}</span>`, "当前生产结算后的库存 + 本季正常采购")}
         ${staticRow("采购后总原料可生产", `<span data-live-post-purchase-production>${count(Math.floor(result.rawMaterials.endingQty / Model.MATERIALS_PER_PRODUCT))} 个</span>`, "采购结算后下季总原材料量 ÷ 1.35，向下取整")}
@@ -843,7 +843,8 @@
           <span class="result-badge blue">自动汇总</span>
         </div>
         <div class="budget-table">
-          ${budgetRow("正常原料采购", b.rawPurchase)}
+          ${budgetRow("正常原料采购", b.rawNormalPurchase)}
+          ${budgetRow("非正常原料急采（含加价）", b.rawUrgentPurchase)}
           ${budgetRow("原料订购费", b.rawOrderFee)}
           ${budgetRow("生产线购置", b.linePurchase)}
           ${budgetRow("生产线订购费", b.lineOrderCost)}
@@ -1506,9 +1507,9 @@
     const result = currentResult();
     if (!result) return;
     const map = {
-      rawPurchaseCash: money(result.rawMaterials.purchaseCash),
+      normalRawPurchaseCash: money(result.rawMaterials.normalPurchaseCash),
       rawOrderFee: money(result.rawMaterials.orderFee) + " 订购费",
-      urgentRawQty: count(result.rawMaterials.urgentQty),
+      urgentRawPurchaseCash: money(result.rawMaterials.urgentPurchaseCash),
       linePurchaseCost: money(
         result.cashFlow.lineInvestment + result.budgets.lineOrderCost,
       ),

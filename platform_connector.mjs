@@ -27,6 +27,51 @@ function encryptedPayload(value) {
   };
 }
 
+function normalizeToken(value) {
+  let token = String(value || "").trim();
+  token = token.replace(/^Bearer\s+/i, "").trim();
+  if (
+    token.length >= 2 &&
+    ((token.startsWith('"') && token.endsWith('"')) ||
+      (token.startsWith("'") && token.endsWith("'")))
+  ) {
+    token = token.slice(1, -1).trim();
+  }
+  token = token.replace(/^Bearer\s+/i, "").trim();
+  if (/\s/.test(token)) {
+    throw new Error(
+      "令牌格式不正确：令牌中间不应有空格或换行。请重新执行 copy(localStorage.getItem('token'))，并直接粘贴复制的内容。",
+    );
+  }
+  return token;
+}
+
+function platformFailure(info, fallback) {
+  const detail = String(
+    info.body?.msg || info.body?.message || info.body?.error || "",
+  ).trim();
+  const code = Number(info.body?.code);
+  if (
+    info.status === 403 ||
+    code === 403 ||
+    /error code:\s*1003|平台验证失败/i.test(detail)
+  ) {
+    return new Error(
+      `平台拒绝了登录令牌（403 / 错误码 1003）。${fallback}请保持运营平台处于登录状态，在平台页面按 F12，重新执行 copy(localStorage.getItem('token'))，再把复制的内容直接粘贴到此处；不要手动添加引号、Bearer 前缀或换行。`,
+    );
+  }
+  if (
+    info.status === 401 ||
+    code === 401 ||
+    /认证失败|无法访问系统资源/.test(detail)
+  ) {
+    return new Error(
+      "平台登录已失效（401）。旧令牌可能已过期，或因重新登录、退出平台而失效。请重新登录运营平台，在平台页面按 F12，重新执行 copy(localStorage.getItem('token'))，再把新令牌粘贴到这里。",
+    );
+  }
+  return new Error(detail || `${fallback}（HTTP ${info.status || "无响应"}）`);
+}
+
 async function platformRequest(
   token,
   baseUrl,
@@ -82,7 +127,7 @@ async function platformRequest(
 }
 
 async function testConnection(request) {
-  const token = String(request.token || "").trim();
+  const token = normalizeToken(request.token);
   if (!token) throw new Error("未填写平台令牌");
   const baseUrl = request.baseUrl || DEFAULT_BASE;
   const info = await platformRequest(
@@ -91,8 +136,9 @@ async function testConnection(request) {
     "/eovs/student/company/info",
   );
   if (!info.ok) {
-    throw new Error(
-      info.body?.msg || "平台令牌无效或已过期",
+    throw platformFailure(
+      info,
+      "令牌可能已过期、已失效，或复制的内容不完整。",
     );
   }
   const data = info.body.data || {};
@@ -136,7 +182,7 @@ function accountNumber(...values) {
 }
 
 async function syncAll(request) {
-  const token = String(request.token || "").trim();
+  const token = normalizeToken(request.token);
   if (!token) throw new Error("尚未连接运营平台");
   const baseUrl = request.baseUrl || DEFAULT_BASE;
   const connection = await testConnection({ token, baseUrl });
@@ -218,7 +264,7 @@ async function syncAll(request) {
 }
 
 async function syncHistory(request) {
-  const token = String(request.token || "").trim();
+  const token = normalizeToken(request.token);
   if (!token) throw new Error("尚未连接运营平台");
   const baseUrl = request.baseUrl || DEFAULT_BASE;
   const connection = await testConnection({ token, baseUrl });

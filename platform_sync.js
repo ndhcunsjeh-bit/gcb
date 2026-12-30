@@ -59,7 +59,7 @@
               <strong>如何取得令牌</strong>
               <p>在已登录的低碳运营平台页面按 F12，打开 Console，输入下面命令后回车：</p>
               <code>copy(localStorage.getItem('token'))</code>
-              <p>令牌复制后粘贴到上方输入框。令牌只保存在本机 data 目录。</p>
+              <p>令牌复制后直接粘贴到上方输入框，不要添加引号、Bearer 前缀或换行。令牌只保存在本机 data 目录。</p>
             </div>
 
             <div class="platform-result" id="platformResult" hidden></div>
@@ -120,14 +120,14 @@
 
   async function openDialog() {
     document.getElementById("platformDialog").showModal();
-    await refreshStatus();
+    await refreshStatus({ clearStaleError: true });
   }
 
   function closeDialog() {
     document.getElementById("platformDialog").close();
   }
 
-  async function refreshStatus() {
+  async function refreshStatus(options = {}) {
     const box = document.getElementById("platformConnection");
     try {
       const response = await platformApi("/api/platform/status");
@@ -136,6 +136,14 @@
         box.className = "platform-connection is-connected";
         box.textContent = `已连接${company.companyName ? "：" + company.companyName : ""}${company.quarter ? " · 第" + company.quarter + "季度" : ""}`;
         document.getElementById("platformBaseUrl").value = response.baseUrl;
+        const result = document.getElementById("platformResult");
+        if (
+          options.clearStaleError &&
+          result.classList.contains("is-error")
+        ) {
+          result.hidden = true;
+          result.textContent = "";
+        }
       } else {
         box.className = "platform-connection";
         box.textContent = "尚未连接运营平台，请粘贴一次平台登录令牌。";
