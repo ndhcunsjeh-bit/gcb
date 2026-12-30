@@ -1753,14 +1753,23 @@
       return;
     }
     if (action === "reset") {
-      if (!window.confirm("确定恢复示例数据吗？当前本地草稿会被替换。")) return;
-      state = Model.createDefaultState();
+      if (
+        !window.confirm(
+          "确定清除全部已填写数据吗？税率、利率、碳因子等系统参数会保留。",
+        )
+      ) {
+        return;
+      }
+      state = Model.createBlankState({
+        settings: state.settings,
+      });
       project = Model.calculateProject(state);
       activeQuarter = 0;
+      activeDepartment = "overview";
       activeView = "calculator";
       persist();
       render();
-      toast("已恢复示例数据");
+      toast("操作数据已清零，系统初始数据已保留");
       return;
     }
     if (action === "export-csv") {
